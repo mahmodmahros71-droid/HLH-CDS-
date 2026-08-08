@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HLH-2004 CDS Prototype · Diagnostic &amp; Escalation Alerting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#14213D;
+    --ink:#1F2937;
+    --muted:#64748B;
+    --line:#E2E8F0;
+    --bg:#EEF2F8;
+    --surface:#FFFFFF;
+    --teal:#0F9D77;
+    --teal-bg:#E5F6F0;
+    --amber:#C97A0D;
+    --amber-bg:#FCEFDA;
+    --red:#C0392B;
+    --red-bg:#FBE7E4;
+    --accent:#3454D1;
+    --accent-bg:#E9EDFC;
+    --radius:10px;
+    --shadow: 0 1px 2px rgba(20,33,61,0.06), 0 8px 24px -12px rgba(20,33,61,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 480px at 85% -10%, #E4EAF8 0%, transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 20px 80px;
+  }
+  .app{max-width:1180px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  header.top{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    gap:24px; flex-wrap:wrap; margin-bottom:28px;
+    border-bottom:1px solid var(--line); padding-bottom:20px;
+  }
+  .brand-eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em;
+    text-transform:uppercase; color:var(--accent); font-weight:600; margin:0 0 6px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:28px;
+    color:var(--navy); margin:0 0 6px; letter-spacing:-0.01em;
+  }
+  .sub{color:var(--muted); font-size:14px; max-width:560px; line-height:1.5; margin:0;}
+  .status-strip{display:flex; gap:10px; align-items:center;}
+  .pill{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600;
+    padding:7px 12px; border-radius:100px; border:1px solid var(--line);
+    background:var(--surface); color:var(--muted); display:flex; align-items:center; gap:7px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted); flex:none;}
+  .pill.on{background:var(--teal-bg); color:#0B7A5C; border-color:transparent;}
+  .pill.on .dot{background:var(--teal);}
+
+  /* ---------- Layout ---------- */
+  main.grid{
+    display:grid; grid-template-columns:1.35fr 1fr; gap:22px;
+  }
+  @media (max-width:920px){ main.grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:22px 22px 24px;
+  }
+  .panel + .panel{margin-top:22px;}
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif; font-size:16px; margin:0 0 4px; color:var(--navy);
+  }
+  .panel .desc{color:var(--muted); font-size:12.5px; margin:0 0 18px; line-height:1.5;}
+
+  /* ---------- Gauge ---------- */
+  .gauge-row{display:flex; align-items:center; gap:20px; margin-bottom:20px;}
+  .gauge-num{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:34px; fill:var(--navy);}
+  .gauge-label{font-family:'IBM Plex Mono',monospace; font-size:10px; fill:var(--muted);}
+  .gauge-readout{flex:1;}
+  .gauge-readout .headline{font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:600; color:var(--navy); margin-bottom:3px;}
+  .gauge-readout .note{font-size:12.5px; color:var(--muted); line-height:1.5;}
+  .gauge-readout .note b{color:var(--ink);}
+
+  /* ---------- Criteria list ---------- */
+  .criteria-list{list-style:none; margin:0; padding:0; border-top:1px solid var(--line);}
+  .criterion{
+    display:flex; align-items:flex-start; gap:12px; padding:13px 4px;
+    border-bottom:1px solid var(--line);
+  }
+  .criterion .num{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted);
+    width:16px; padding-top:2px; flex:none;
+  }
+  .toggle{
+    position:relative; width:38px; height:22px; flex:none; margin-top:1px;
+  }
+  .toggle input{position:absolute; inset:0; opacity:0; cursor:pointer; margin:0;}
+  .toggle .track{
+    position:absolute; inset:0; background:#DDE3ED; border-radius:100px; transition:background .15s ease;
+  }
+  .toggle .knob{
+    position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.25); transition:transform .15s ease;
+  }
+  .toggle input:checked + .track{background:var(--teal);}
+  .toggle input:checked + .track + .knob{transform:translateX(16px);}
+  .toggle input:focus-visible + .track{outline:2px solid var(--accent); outline-offset:2px;}
+
+  .crit-text{flex:1;}
+  .crit-text .label{font-size:13.5px; font-weight:600; color:var(--ink);}
+  .crit-text .detail{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--muted); margin-top:2px; line-height:1.5;}
+  .crit-text .detail.met{color:var(--teal);}
+  .tag-auto{
+    font-family:'IBM Plex Mono',monospace; font-size:9.5px; font-weight:600; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--accent); background:var(--accent-bg);
+    border-radius:5px; padding:2px 6px; margin-left:8px; white-space:nowrap;
+  }
+
+  /* ---------- AI radiology box ---------- */
+  .ai-box{
+    margin-top:20px; border:1px dashed #C6D0E4; border-radius:8px; padding:16px;
+    background:#FAFBFF;
+  }
+  .ai-box .ai-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .ai-box .ai-title{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600; letter-spacing:.05em;
+    text-transform:uppercase; color:var(--navy);
+  }
+  textarea.report{
+    width:100%; min-height:70px; resize:vertical; border:1px solid var(--line); border-radius:6px;
+    padding:10px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink);
+    background:#fff;
+  }
+  .ai-actions{display:flex; gap:10px; margin-top:10px; align-items:center;}
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:12.5px; cursor:pointer;
+    border-radius:7px; padding:8px 14px; border:1px solid transparent; transition:filter .1s ease;
+  }
+  button:hover{filter:brightness(0.96);}
+  button.primary{background:var(--accent); color:#fff;}
+  button.ghost{background:#fff; border-color:var(--line); color:var(--ink);}
+  button.danger{background:var(--red); color:#fff;}
+  button.teal{background:var(--teal); color:#fff;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  .ai-json{
+    margin-top:10px; background:var(--navy); color:#CFE0FF; font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px; padding:12px; border-radius:6px; line-height:1.6; white-space:pre-wrap; display:none;
+  }
+  .ai-json.show{display:block;}
+
+  /* ---------- Alarm cards ---------- */
+  .alarm-card{
+    border-radius:9px; padding:16px 16px 15px; border:1px solid var(--line); margin-bottom:14px;
+    position:relative; overflow:hidden;
+  }
+  .alarm-card:last-of-type{margin-bottom:0;}
+  .alarm-card .row1{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .alarm-card .name{font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14px;}
+  .alarm-card .state{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:700; letter-spacing:.06em;
+    padding:4px 9px; border-radius:100px; text-transform:uppercase;
+  }
+  .alarm-card .meta{font-size:12px; color:var(--muted); margin-top:8px; line-height:1.6;}
+  .alarm-card.inactive{background:#F8FAFC;}
+  .alarm-card.inactive .state{background:#E5E9F0; color:var(--muted);}
+  .alarm-card.warn{background:var(--amber-bg); border-color:#EFCB93;}
+  .alarm-card.warn .state{background:var(--amber); color:#fff;}
+  .alarm-card.warn::before{content:"";position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--amber);}
+  .alarm-card.crit{background:var(--red-bg); border-color:#E8B7B0;}
+  .alarm-card.crit .state{background:var(--red); color:#fff;}
+  .alarm-card.crit::before{content:"";position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--red);}
+  .alarm-card.crit .name, .alarm-card.warn .name{color:var(--navy);}
+  .pulse{animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,0.28);}
+    50%{box-shadow:0 0 0 7px rgba(192,57,43,0);}
+  }
+  .alarm-card.warn.pulse{animation-name:pulseAmber;}
+  @keyframes pulseAmber{
+    0%,100%{box-shadow:0 0 0 0 rgba(201,122,13,0.28);}
+    50%{box-shadow:0 0 0 7px rgba(201,122,13,0);}
+  }
+
+  /* ---------- Sim controls ---------- */
+  .sim-box{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    background:#F8FAFC; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:6px;
+  }
+  .sim-box .day{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:var(--navy);}
+  .sim-box .day b{font-size:15px;}
+  .sim-btns{display:flex; gap:8px;}
+
+  /* ---------- Treatment ---------- */
+  .treatment-box{
+    margin-top:18px; border-top:1px solid var(--line); padding-top:16px;
+  }
+  .treatment-box .th{font-family:'Space Grotesk',sans-serif; font-size:13.5px; font-weight:600; color:var(--navy); margin-bottom:4px;}
+  .treatment-box .td{font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.5;}
+
+  /* ---------- Log ---------- */
+  .log{margin-top:18px; border-top:1px solid var(--line); padding-top:14px;}
+  .log .th{font-family:'Space Grotesk',sans-serif; font-size:13.5px; font-weight:600; color:var(--navy); margin-bottom:8px;}
+  .log ul{list-style:none; margin:0; padding:0; max-height:220px; overflow-y:auto;}
+  .log li{
+    display:flex; gap:10px; font-size:12px; padding:7px 0; border-bottom:1px dashed var(--line); color:var(--ink);
+  }
+  .log li:last-child{border-bottom:none;}
+  .log li .t{font-family:'IBM Plex Mono',monospace; color:var(--muted); flex:none; width:52px;}
+  .log li .badge{
+    font-family:'IBM Plex Mono',monospace; font-size:9px; font-weight:700; text-transform:uppercase;
+    padding:1px 6px; border-radius:4px; flex:none; height:fit-content; margin-top:1px;
+  }
+  .log li .badge.info{background:var(--accent-bg); color:var(--accent);}
+  .log li .badge.warn{background:var(--amber-bg); color:var(--amber);}
+  .log li .badge.crit{background:var(--red-bg); color:var(--red);}
+  .log li .badge.ok{background:var(--teal-bg); color:var(--teal);}
+  .empty-log{color:var(--muted); font-size:12px; padding:6px 0;}
+
+  footer.note{
+    max-width:1180px; margin:26px auto 0; font-size:11.5px; color:var(--muted); line-height:1.6;
+    border-top:1px solid var(--line); padding-top:14px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div>
+      <p class="brand-eyebrow">Clinical Decision Support · Prototype</p>
+      <h1>HLH-2004 Diagnostic &amp; Escalation Alerting</h1>
+      <p class="sub">Fires a diagnostic alarm once ≥5 of 8 HLH-2004 criteria are met, then escalates to a 2nd-line therapy alarm if the diagnostic alarm remains unresolved for 3 days. Logging treatment silences both alarms.</p>
+    </div>
+    <div class="status-strip">
+      <div class="pill" id="pill-a1"><span class="dot"></span>Alarm 1</div>
+      <div class="pill" id="pill-a2"><span class="dot"></span>Alarm 2</div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- LEFT: Criteria -->
+    <section class="panel">
+      <h2>Diagnostic Criteria (HLH-2004)</h2>
+      <p class="desc">Molecular diagnosis consistent with HLH, <b>or</b> ≥5 of the 8 criteria below. Toggle criteria to simulate incoming structured data from the lab/EHR feed.</p>
+
+      <div class="gauge-row">
+        <svg width="88" height="88" viewBox="0 0 88 88">
+          <circle cx="44" cy="44" r="38" fill="none" stroke="#E5E9F0" stroke-width="9"/>
+          <circle id="gaugeArc" cx="44" cy="44" r="38" fill="none" stroke="var(--teal)" stroke-width="9"
+                  stroke-linecap="round" stroke-dasharray="238.76" stroke-dashoffset="238.76"
+                  transform="rotate(-90 44 44)" style="transition:stroke-dashoffset .35s ease, stroke .25s ease"/>
+          <text x="44" y="41" text-anchor="middle" class="gauge-num" id="gaugeNum">0</text>
+          <text x="44" y="56" text-anchor="middle" class="gauge-label">OF 8</text>
+        </svg>
+        <div class="gauge-readout">
+          <div class="headline" id="gaugeHeadline">Threshold not met</div>
+          <div class="note">Diagnostic alarm fires at <b>5 of 8</b> criteria. <span id="gaugeSub">3 more needed.</span></div>
+        </div>
+      </div>
+
+      <ul class="criteria-list" id="criteriaList"></ul>
+
+      <div class="ai-box">
+        <div class="ai-head">
+          <span class="ai-title">⚙ Radiology report → structured data (AI/NLP)</span>
+        </div>
+        <p class="desc" style="margin-bottom:8px;">Prototype only: paste imaging report free text — an NLP extraction step would parse organomegaly findings and auto-populate the Splenomegaly criterion above.</p>
+        <textarea class="report" id="reportInput" placeholder="e.g. Abdominal ultrasound: spleen enlarged, craniocaudal length 14.2 cm, homogeneous parenchyma. No focal lesion. Liver normal size.">Abdominal US: spleen enlarged, craniocaudal length 14.2 cm. No focal splenic lesion.</textarea>
+        <div class="ai-actions">
+          <button class="primary" id="runAiBtn">Process with AI</button>
+          <button class="ghost" id="clearAiBtn">Clear output</button>
+        </div>
+        <div class="ai-json" id="aiJson"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Alarms -->
+    <div>
+      <section class="panel">
+        <h2>Alarm status</h2>
+        <p class="desc">Simulated clinical time — advance days to demo the 72-hour escalation window.</p>
+
+        <div class="sim-box">
+          <div class="day">Simulated day: <b id="dayNum">0</b></div>
+          <div class="sim-btns">
+            <button class="ghost" id="advanceDayBtn">+ Advance 1 day</button>
+            <button class="ghost" id="resetBtn">Reset scenario</button>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="alarm-card inactive" id="alarmCard1">
+            <div class="row1">
+              <span class="name">Alarm 1 · HLH diagnostic alert</span>
+              <span class="state" id="a1State">Inactive</span>
+            </div>
+            <div class="meta" id="a1Meta">Fires when ≥5 of 8 criteria are met from structured data.</div>
+          </div>
+
+          <div class="alarm-card inactive" id="alarmCard2">
+            <div class="row1">
+              <span class="name">Alarm 2 · Escalate to 2nd-line therapy</span>
+              <span class="state" id="a2State">Inactive</span>
+            </div>
+            <div class="meta" id="a2Meta">Fires if Alarm 1 is unresolved for 3 simulated days.</div>
+          </div>
+        </div>
+
+        <div class="treatment-box">
+          <div class="th">Treatment action</div>
+          <div class="td">Logging a treatment order silences both alarms and stops the escalation clock.</div>
+          <button class="teal" id="treatBtn" disabled>Log 2nd-line treatment administered</button>
+        </div>
+
+        <div class="log">
+          <div class="th">Event log</div>
+          <ul id="logList"></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="note">
+    Prototype for design review only — not a validated clinical device. Diagnostic thresholds follow the HLH-2004 criteria (Henter et al.); local reference ranges and NK-activity/sCD25 assay availability should be confirmed against your institution's lab before production use. The radiology "AI" extraction here is a keyword simulation standing in for a real NLP/structured-reporting pipeline.
+  </footer>
+</div>
+
+<script>
+(function(){
+  const CRITERIA = [
+    { id:'fever', label:'Fever', detail:'Documented ≥38.3°C', auto:false },
+    { id:'spleno', label:'Splenomegaly', detail:'On exam or imaging', auto:true },
+    { id:'cytopenia', label:'Cytopenias affecting ≥2 of 3 lineages', detail:'Hgb <9 g/dL · Platelets <100×10⁹/L · ANC <1.0×10⁹/L', auto:false },
+    { id:'lipids', label:'Hypertriglyceridemia and/or hypofibrinogenemia', detail:'Fasting TG ≥3.0 mmol/L (≥265 mg/dL) · Fibrinogen ≤1.5 g/L', auto:false },
+    { id:'hemophago', label:'Hemophagocytosis', detail:'Bone marrow, spleen or lymph nodes · no evidence of malignancy', auto:false },
+    { id:'nk', label:'Low or absent NK-cell activity', detail:'Per local laboratory reference', auto:false },
+    { id:'ferritin', label:'Ferritin ≥500 µg/L', detail:'Serum ferritin', auto:false },
+    { id:'scd25', label:'sCD25 ≥2400 U/mL', detail:'Soluble IL-2 receptor alpha', auto:false },
+  ];
+  const THRESHOLD = 5;
+  const ESCALATION_DAYS = 3;
+
+  let state = {
+    checked: {}, day: 0, alarm1: false, alarm1OnsetDay: null,
+    alarm2: false, treatmentGiven: false, log: []
+  };
+
+  const listEl = document.getElementById('criteriaList');
+  CRITERIA.forEach((c,i)=>{
+    state.checked[c.id] = false;
+    const li = document.createElement('li');
+    li.className = 'criterion';
+    li.innerHTML = `
+      <span class="num">${String(i+1).padStart(2,'0')}</span>
+      <span class="toggle">
+        <input type="checkbox" id="chk_${c.id}">
+        <span class="track"></span>
+        <span class="knob"></span>
+      </span>
+      <span class="crit-text">
+        <span class="label">${c.label}${c.auto?'<span class="tag-auto">AI-fed</span>':''}</span>
+        <span class="detail" id="detail_${c.id}">${c.detail}</span>
+      </span>`;
+    listEl.appendChild(li);
+    li.querySelector('input').addEventListener('change', e=>{
+      state.checked[c.id] = e.target.checked;
+      onCriteriaChange();
+    });
+  });
+
+  function countMet(){ return Object.values(state.checked).filter(Boolean).length; }
+
+  function log(msg, badge){
+    state.log.unshift({ day: state.day, msg, badge });
+    renderLog();
+  }
+  function renderLog(){
+    const el = document.getElementById('logList');
+    if(state.log.length===0){ el.innerHTML = '<div class="empty-log">No events yet — toggle criteria to begin.</div>'; return; }
+    el.innerHTML = state.log.map(e=>`
+      <li><span class="t">Day ${e.day}</span><span class="badge ${e.badge}">${e.badge}</span><span>${e.msg}</span></li>
+    `).join('');
+  }
+
+  function renderGauge(n){
+    const CIRC = 238.76;
+    const pct = Math.min(n/8,1);
+    document.getElementById('gaugeArc').style.strokeDashoffset = CIRC - CIRC*pct;
+    document.getElementById('gaugeArc').style.stroke = n>=THRESHOLD ? 'var(--red)' : (n>=THRESHOLD-1 ? 'var(--amber)' : 'var(--teal)');
+    document.getElementById('gaugeNum').textContent = n;
+    const head = document.getElementById('gaugeHeadline');
+    const sub = document.getElementById('gaugeSub');
+    if(n>=THRESHOLD){ head.textContent = 'Threshold met'; head.style.color = 'var(--red)'; sub.textContent = `${n} of 8 criteria satisfied.`; }
+    else { head.textContent = 'Threshold not met'; head.style.color = 'var(--navy)'; sub.textContent = `${THRESHOLD-n} more needed.`; }
+    CRITERIA.forEach(c=>{
+      const d = document.getElementById('detail_'+c.id);
+      d.classList.toggle('met', state.checked[c.id]);
+    });
+  }
+
+  function renderAlarms(){
+    const c1 = document.getElementById('alarmCard1'), s1 = document.getElementById('a1State'), m1 = document.getElementById('a1Meta');
+    const c2 = document.getElementById('alarmCard2'), s2 = document.getElementById('a2State'), m2 = document.getElementById('a2Meta');
+    const p1 = document.getElementById('pill-a1'), p2 = document.getElementById('pill-a2');
+
+    c1.className = 'alarm-card ' + (state.alarm1 ? 'warn pulse' : 'inactive');
+    s1.textContent = state.alarm1 ? 'Active' : (state.treatmentGiven ? 'Resolved' : 'Inactive');
+    m1.textContent = state.alarm1
+      ? `Active since simulated day ${state.alarm1OnsetDay}. Escalates on day ${state.alarm1OnsetDay+ESCALATION_DAYS} if unresolved.`
+      : (state.treatmentGiven ? 'Silenced — treatment logged.' : 'Fires when ≥5 of 8 criteria are met from structured data.');
+    p1.classList.toggle('on', state.alarm1);
+
+    c2.className = 'alarm-card ' + (state.alarm2 ? 'crit pulse' : 'inactive');
+    s2.textContent = state.alarm2 ? 'Active — escalate' : (state.treatmentGiven && state.alarm1OnsetDay!==null ? 'Resolved' : 'Inactive');
+    m2.textContent = state.alarm2
+      ? `Alarm 1 unresolved for ${ESCALATION_DAYS}+ days. Consider 2nd-line therapy.`
+      : (state.treatmentGiven ? 'Silenced — treatment logged.' : 'Fires if Alarm 1 is unresolved for 3 simulated days.');
+    p2.classList.toggle('on', state.alarm2);
+
+    document.getElementById('treatBtn').disabled = !(state.alarm1 || state.alarm2);
+  }
+
+  function onCriteriaChange(){
+    const n = countMet();
+    renderGauge(n);
+
+    if(n >= THRESHOLD && !state.alarm1 && !state.treatmentGiven){
+      state.alarm1 = true;
+      state.alarm1OnsetDay = state.day;
+      log(`Criteria threshold met (${n}/8) — Alarm 1 activated.`, 'warn');
+    }
+    if(n < THRESHOLD && state.alarm1){
+      state.alarm1 = false;
+      state.alarm2 = false;
+      state.alarm1OnsetDay = null;
+      log(`Criteria dropped below threshold (${n}/8) — Alarm 1 &amp; 2 cleared.`, 'info');
+    }
+    renderAlarms();
+  }
+
+  document.getElementById('advanceDayBtn').addEventListener('click', ()=>{
+    state.day += 1;
+    document.getElementById('dayNum').textContent = state.day;
+    if(state.alarm1 && !state.treatmentGiven && !state.alarm2){
+      const elapsed = state.day - state.alarm1OnsetDay;
+      if(elapsed >= ESCALATION_DAYS){
+        state.alarm2 = true;
+        log(`Alarm 1 unresolved for ${elapsed} days — Alarm 2 (2nd-line escalation) activated.`, 'crit');
+      }
+    }
+    renderAlarms();
+  });
+
+  document.getElementById('treatBtn').addEventListener('click', ()=>{
+    state.treatmentGiven = true;
+    const wasA1 = state.alarm1, wasA2 = state.alarm2;
+    state.alarm1 = false; state.alarm2 = false;
+    log(`2nd-line treatment logged — Alarm ${wasA2?'1 & 2':'1'} silenced.`, 'ok');
+    renderAlarms();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    state = { checked:{}, day:0, alarm1:false, alarm1OnsetDay:null, alarm2:false, treatmentGiven:false, log:[] };
+    CRITERIA.forEach(c=>{ state.checked[c.id]=false; document.getElementById('chk_'+c.id).checked=false; });
+    document.getElementById('dayNum').textContent = 0;
+    document.getElementById('aiJson').classList.remove('show');
+    document.getElementById('aiJson').textContent = '';
+    renderGauge(0); renderAlarms(); renderLog();
+  });
+
+  // --- Simulated radiology NLP extraction ---
+  document.getElementById('runAiBtn').addEventListener('click', ()=>{
+    const text = document.getElementById('reportInput').value;
+    const out = document.getElementById('aiJson');
+    const sizeMatch = text.match(/(\d+(\.\d+)?)\s*cm/i);
+    const mentionsSpleno = /splenomegaly|spleen enlarged|enlarged spleen/i.test(text);
+    const size = sizeMatch ? parseFloat(sizeMatch[1]) : null;
+    const positive = mentionsSpleno || (size && size > 12);
+
+    const payload = {
+      source: "radiology_report_nlp_v0",
+      finding: positive ? "splenomegaly" : "no_organomegaly_detected",
+      spleen_length_cm: size,
+      confidence: positive ? 0.91 : 0.62,
+      mapped_criterion: "HLH-2004 #2 Splenomegaly",
+      auto_populate: positive
+    };
+    out.textContent = JSON.stringify(payload, null, 2);
+    out.classList.add('show');
+
+    if(positive){
+      const chk = document.getElementById('chk_spleno');
+      if(!chk.checked){
+        chk.checked = true;
+        state.checked['spleno'] = true;
+        log('AI extraction flagged splenomegaly from radiology report — criterion auto-checked.', 'info');
+        onCriteriaChange();
+      }
+    }
+  });
+  document.getElementById('clearAiBtn').addEventListener('click', ()=>{
+    document.getElementById('aiJson').classList.remove('show');
+    document.getElementById('aiJson').textContent = '';
+  });
+
+  renderGauge(0);
+  renderAlarms();
+  renderLog();
+})();
+</script>
+</body>
+</html>
